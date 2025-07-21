@@ -5,14 +5,14 @@ import re
 import traceback as tr
 import json
 import pandas as pd
-import time
+# import time
 # import pyarrow as pa
 # import pyarrow.parquet as pq
 
 
-class VacancyDataCollector:
+class VacancyDataCollector(DriverInitiate):
     def __init__(self):
-        # self.ids_list = ids_list
+        self.need_registration_list = []
         self.data_frame = pd.DataFrame(columns={"ID": str,
                                                 'company_name': str,
                                                 'vacancy_name': str,
@@ -28,14 +28,19 @@ class VacancyDataCollector:
                                                 })
 
     def driver_circle(self, identifier_list):
-        init_driver = DriverInitiate()
-        driver = init_driver.init_webdriver(1)
+        driver = self.init_webdriver(1, incognito_mode=True)
+        # self.registration_starter(driver, '9114782641')
         for el in identifier_list:
-            driver.get(f"https://kaliningrad.hh.ru/vacancy/{el}?query=python&hhtmFrom=vacancy_search_list")
-            init_driver.scrolldown(driver, 50)
-            search_page_html = BeautifulSoup(driver.page_source, "html.parser")
-            print(self.get_current_job_info(search_page_html, el))
-            time.sleep(3)
+            try:
+                driver.execute_script(
+                    f"window.location.href = 'https://kaliningrad.hh.ru/vacancy/{el}?query=python&hhtmFrom=vacancy_search_list';")
+                driver.get(f"https://kaliningrad.hh.ru/vacancy/{el}?query=python&hhtmFrom=vacancy_search_list")
+                self.scrolldown(driver, 50)
+                search_page_html = BeautifulSoup(driver.page_source, "html.parser")
+                print(self.get_current_job_info(search_page_html, el))
+            except Exception as exception:
+                print(f'[MISTAKE] {el} {exception} \n {tr.format_exc()}')
+                self.need_registration_list.append(el)
 
         driver.quit()
 
@@ -50,29 +55,29 @@ class VacancyDataCollector:
         except AttributeError:
             job_payment, vacancy_payment, vacancy_payment_time = None, None, None
 
-        job_settlement = content.find('div', {'class': 'magritte-v-spacing-container___mkW1c_2-0-56'})
+        job_settlement = content.find('div', {'class': 'magritte-v-spacing-container___mkW1c_2-0-57'})
         if job_settlement is None:
             raise AttributeError(f"Vacancy location info have been changed")
 
         required_work_experience = self.html_data_searcher(job_settlement, 'work-experience-text')
-        if required_work_experience is not None:
+        if required_work_experience is not None and required_work_experience != '':
             required_work_experience = required_work_experience.split(':')[-1]
 
         work_schedule = self.html_data_searcher(job_settlement, 'work-schedule-by-days-text')
-        if work_schedule is not None:
+        if work_schedule is not None and work_schedule != '':
             work_schedule = work_schedule.strip('График: ')
 
         work_hours = self.html_data_searcher(job_settlement, 'working-hours-text')
-        if work_hours is not None:
+        if work_hours is not None and any(char.isdigit() for char in work_hours):
             work_hours = max([int(el) for el in filter(lambda text: re.findall(r'\d+', text), work_hours)])
 
         work_format = self.html_data_searcher(job_settlement, 'work-formats-text')
-        if work_format is not None:
+        if work_format is not None and work_format != '':
             work_format = work_format.replace('\xa0', ' ').strip('Формат работы: ')
 
-        company_name = content.find('span', {'class': 'magritte-text___pbpft_3-0-47 magritte-text_style-primary___'
-                                                      'AQ7MW_3-0-47 magritte-text_typography-title-5-semibold___'
-                                                      'Y-owC_3-0-47'}).text.replace('\xa0', ' ')
+        company_name = content.find('span', {'class': 'magritte-text___pbpft_4-0-0 magritte-text_style-'
+                                                      'primary___AQ7MW_4-0-0 magritte-text_typography-title-5-semibold'
+                                                      '___Y-owC_4-0-0'}).text.replace('\xa0', ' ')
 
         try:
             key_skills = content.find('ul', {'class': 'vacancy-skill-list--JsTYRZ5o6dsoavK7'})\
@@ -132,7 +137,7 @@ class VacancyDataCollector:
         rates = data["rates"]
         nums = re.compile('[0-9]+')
 
-        if payment_info is not None:
+        if payment_info is not None and payment_info != '':
             vacancy_payment = payment_info.replace('\xa0', '')
             vacancy_payment = min([int(el) for el in nums.findall(vacancy_payment)])
             vacancy_payment_time = ''.join(el for el in payment_time_types if el in payment_info)
@@ -151,7 +156,7 @@ class VacancyDataCollector:
     def save_pq_file(self, vacancy_name: str):
         try:
             self.data_frame.to_csv(f'Data_{vacancy_name}_vacancy.csv')
-            print('Data have been saved in pq')
+            print('Data have been saved in csv')
         except Exception as e:
             print(f'something wnt wrong {e} \n {tr.format_exc()}')
         try:
@@ -163,12 +168,19 @@ class VacancyDataCollector:
 
 if __name__ == "__main__":
     test_start_driver = VacancyDataCollector()
+    with open('jobs.txt', 'r') as file:
+        jobs = file.read()
+        vacancy_list = jobs.split('\n')
 
     search_list = ['122195132', '122019845', '122222992', '109201400', '119334987', '121424507',
                    '122207927', '122024960', '121489939', '121308372', '121807209']
     testing = ['121933393']
-    print(test_start_driver.driver_circle(testing))
-    # test_start_driver.save_pq_file('python')
+    try:
+        print(test_start_driver.driver_circle(vacancy_list))
+    finally:
+        test_start_driver.save_pq_file('python')
+        with open('registration.txt', 'w') as file:
+            file.write('\n'.join(ids for ids in test_start_driver.need_registration_list))
 
     # try:
     #     print(test_start_driver.driver_circle(testing))
