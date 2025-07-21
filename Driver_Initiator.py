@@ -4,6 +4,7 @@ from selenium_stealth import stealth
 import os
 from fake_useragent import UserAgent
 from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
 
 
 class DriverInitiate:
@@ -16,10 +17,10 @@ class DriverInitiate:
 
     @staticmethod
     def get_random_chrome_user_agent():
-        user_agent = UserAgent()
+        user_agent = UserAgent(browsers='chrome', os='windows', platforms='pc')
         return user_agent.random
 
-    def init_webdriver(self, user_id: int):
+    def init_webdriver(self, user_id: int, incognito_mode: bool = False):
         options = Options()
         options.add_argument("start-maximized")
         options.add_experimental_option("excludeSwitches", ["enable-automation"])
@@ -35,6 +36,8 @@ class DriverInitiate:
         options.add_argument("--disable-notifications")
         options.add_argument("--disable-popup-blocking")
         options.add_argument('--no-sandbox')
+        if incognito_mode is True:
+            options.add_argument("--incognito")
 
         driver = webdriver.Chrome(options=options)
         ua = self.get_random_chrome_user_agent()
@@ -61,9 +64,46 @@ class DriverInitiate:
     def driver_starter(self, url: str, user_id: int):
         driver = self.init_webdriver(user_id)
         driver.get(url)
-        self.scrolldown(driver, 50)
-        time.sleep(15)
-        driver.quit()
+        # self.scrolldown(driver, 50)
+        # time.sleep(15)
+        # driver.quit()
+        return driver
+
+    def registration_starter(self, driver, login: str, ):
+        driver.get(f"https://kaliningrad.hh.ru/account/login?role=applicant&backurl=%2F&hhtmFrom=main")
+        time.sleep(2)
+        # Click the button 'I`m in search for job'
+        driver.find_element(By.XPATH, '//*[@id="HH-React-Root"]/div/div[1]/div/div/div[1]/div/div/div/div/div/div[1]'
+                                      '/div/div/form/div/div[2]/div/label[1]/div').click()
+        # Click the button 'Login'
+        driver.find_element(By.XPATH, '//*[@id="HH-React-Root"]/div/div[1]/div/div/div[1]/div/div/div/div/div/div'
+                                      '[1]/div/div/form/div/div[3]/button[1]').click()
+        # Click the button to input email or phone number
+        if login.isdigit() is not True:
+            driver.find_element(By.XPATH,
+                                '//*[@id="HH-React-Root"]/div/div[1]/div/div/div[1]/div/div/div/div/div/div[1]'
+                                '/div/div/form/div/div/div[2]/div/label[2]/div').click()
+            input_box = driver.find_element(By.XPATH, '/html/body/div[2]/div/div/div[1]/div/div/div[1]'
+                                                      '/div/div/div/div/div/div[1]/div/div/form/div/div'
+                                                      '/div[3]/div[1]/div/div[2]/div[2]/input')
+        else:
+            input_box = driver.find_element(By.XPATH,
+                                             '/html/body/div[2]/div/div/div[1]/div/div/div[1]/div/div/div/div/div/'
+                                             'div[1]/div/div/form/div/div/div[3]/div[1]/div[2]'
+                                             '/div/div/div[2]/div[2]/input')
+
+        current_value = input_box.get_attribute("value")
+        if len(current_value) == 0:
+            input_box.send_keys(login)
+
+        time.sleep(2)
+        # Click the button to initiate checking sistem
+        driver.find_element(By.XPATH, '//*[@id="HH-React-Root"]/div/div[1]/div/div/div[1]/div/div/div/div/div/div[1]'
+                                      '/div/div/form/div/div/div[6]/button[1]').click()
+        checking_number = input('Hello! Please enter your code from email or phone: ')
+        time.sleep(10)
+        driver.find_element(By.XPATH, '/html/body/div[2]/div/div/div[1]/div/div/div[1]/div/div/div/div/div/div[1]'
+                                      '/div/div/form/div/div[2]/div/div/div[2]/div[2]/input').send_keys(checking_number)
 
 
 def save_info(jobs_vacancies):
