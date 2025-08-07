@@ -1,23 +1,39 @@
-import re
-from typing import Dict, List
-
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
 import ast
+import random
 
 
-class DataAnalizer:
-    def __init__(self, csv_file_loc: str):
-        self.vacancies_data_frame = self.open_csv_file(csv_file_loc)
+class DataAnalyzer:
+    def __init__(self):
+        self.vacancies_data_frame = pd.DataFrame
 
-    @staticmethod
-    def open_csv_file(file_name: str) -> pd.DataFrame:
-        df = pd.read_csv(f'{file_name}.csv')
-        return df
+    def open_csv_file(self, file_name: str):
+        df = pd.read_csv(file_name)
+        df = df.dropna(subset=['vacancy_payment'])
+        num_rows, num_cols = df.shape
+        my_list = list(range(1, num_rows))
+        random_subset = random.sample(my_list, 150)
+        self.vacancies_data_frame = df.iloc[random_subset]
+        print('CSV file successfully opened')
 
     def find_top_words_from_keys(self, column_name: str) -> pd.Series:
+        """Find most used words into description of vacancies.
+
+        Parameters
+        ----------
+        column_name : str
+            text from vacancy description.
+
+        Returns
+        -------
+        pd.Series
+            List of sorted words from descriptions.
+
+        """
+
         data_list = self.vacancies_data_frame[column_name].dropna()
         keys_list = data_list.explode().to_list()
         keys_list = [ast.literal_eval(el) for el in keys_list]
@@ -43,7 +59,6 @@ class DataAnalizer:
         """
         df = self.vacancies_data_frame
         sns.set()
-        # with pd.option_context('display.max_rows', None, 'display.max_columns', None):
         print(df["vacancy_payment"].dropna()[0:7])
 
         print("\nNumber of vacancies: {}".format(df["ID"].count()))
@@ -57,14 +72,6 @@ class DataAnalizer:
         df[["vacancy_payment"]] = df[["vacancy_payment"]].fillna(0)
         df_stat = df[["vacancy_payment"]].describe().map(np.int32)
         print(df_stat.iloc[list(range(4)) + [-1]])
-
-        # print('\n[INFO]: Average statistics (filter for "From"-"To" parameters):')
-        # comb_ft = np.nanmean(df[df["vacancy_payment"]].to_numpy(), axis=1)
-        # print("Describe salary series:")
-        # print("Min    : %d" % np.min(comb_ft))
-        # print("Max    : %d" % np.max(comb_ft))
-        # print("Mean   : %d" % np.mean(comb_ft))
-        # print("Median : %d" % np.median(comb_ft))
 
         print("\nMost frequently used words [Keywords]:")
         most_keys = self.find_top_words_from_keys("key_skills")
@@ -104,8 +111,6 @@ class DataAnalizer:
 
 
 if __name__ == "__main__":
-    test_start_driver = DataAnalizer('Data_python_vacancy')
-    # print(test_start_driver.find_top_words_from_keys('key_skills'))
-    # print(test_start_driver.find_top_words_from_keys('short_requirements'))
+    test_start_driver = DataAnalyzer()
+    test_start_driver.open_csv_file('../Data_python_vacancy.csv')
     test_start_driver.analyze_df()
-

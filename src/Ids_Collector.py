@@ -8,21 +8,26 @@ from urllib.parse import urlparse
 import traceback as tr
 from datetime import date
 import time
+from pathlib import Path
 
 
-class IdCollector:
+class IdCollector(DriverInitiate):
+    """Class for searching and collecting vacancies ID"""
     def __init__(self, search_vacancy: str):
         self.search_vacancy = search_vacancy
+        self.vacancies_ids_file_name = ''
         self.jobs_vacancies = []
         self.ids_vacancies = []
         self.pages_count = 0
 
     def get_searchpage_info(self, search_page_html):
-        # init_driver = DriverInitiate()
-        # driver = init_driver.driver_starter(url, 1)
-        # init_driver.scrolldown(driver, 50)
-        # search_page_html = BeautifulSoup(driver.page_source, "html.parser")
-
+        """
+        Read vacancies links on page and collect ID from https
+        Parameters
+        ----------
+        search_page_html :
+            full html page code
+        """
         tag = search_page_html.find_all('div', {"class": "magritte-redesign"})
         tag = tag[0]
         tag = tag.find_all("div", {"class": "vacancy-info--ieHKDTkezpEj0Gsx"})
@@ -40,14 +45,21 @@ class IdCollector:
             print(f'Saving gone wrong {mistake} \n {tr.format_exc()}')
 
     def move_to_next_page(self, url):
-        init_driver = DriverInitiate()
-        driver = init_driver.driver_starter(url, 1)
-        jobs_vacancies = []
+        """
+        Creates driver and goes through all pages
+        Parameters
+        ----------
+        url :
+            link to search page
+        """
+
+        driver = self.init_webdriver(1)
+        driver.get(url)
         while True:
             try:
                 main_page = driver.current_url
                 driver.get(main_page)
-                init_driver.scrolldown(driver, 50)
+                self.scrolldown(driver, 50)
                 search_page_html = BeautifulSoup(driver.page_source, "html.parser")
                 self.get_searchpage_info(search_page_html)
 
@@ -65,11 +77,16 @@ class IdCollector:
         driver.quit()
 
     def save_info(self, jobs_vacancies):
-        with open(f'{self.search_vacancy}_vacancies_ids_{str(date.today())[5:]}.txt', "a") as File:
+        cache_dir = Path("./src/cache")
+        filepath = cache_dir / f"{self.search_vacancy}_vacancies_ids_{str(date.today())[5:]}.txt"
+
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        with open(filepath, "a") as File:
             for i in jobs_vacancies:
                 File.write(f'{i}\n')
                 self.pages_count += 1
             print('Saving jobs is done)) {}'.format(self.pages_count))
+        self.vacancies_ids_file_name = filepath
 
     @staticmethod
     def get_id_from_url(url):
@@ -80,24 +97,3 @@ class IdCollector:
             return path_parts[-1]
         else:
             return None
-
-
-if __name__ == "__main__":
-    search_list = "python"
-    test_start_driver = IdCollector(search_list)
-
-    url_search = ['https://kaliningrad.hh.ru/search/vacancy?ored_clusters=true&hhtmFrom=vacancy_search_list&hhtmFromLabel=vacancy_search_line&search_field=name&search_field=company_name&search_field=description&work_format=REMOTE&text={}&enable_snippets=false',
-                  'https://kaliningrad.hh.ru/search/vacancy?ored_clusters=true&hhtmFrom=vacancy_search_list&hhtmFromLabel=vacancy_search_line&enable_snippets=false&search_field=name&search_field=company_name&search_field=description&work_format=HYBRID&text={}',
-                  'https://kaliningrad.hh.ru/search/vacancy?ored_clusters=true&hhtmFrom=vacancy_search_list&hhtmFromLabel=vacancy_search_line&enable_snippets=false&search_field=name&search_field=company_name&search_field=description&work_format=ON_SITE&text={}'
-                  ]
-
-    for search_tag in url_search:
-        # url_search = f"https://kaliningrad.hh.ru/search/vacancy?hhtmFrom=main&hhtmFromLabel=vacancy_search_" \
-        #              f"line&search_field=name&search_field=company_name&search_field=description&text={search_tag}&" \ы
-        #              f"enable_snippets=false&L_save_area=true"
-
-        try:
-            # print(test_start_driver.get_searchpage_info(url_search))
-            test_start_driver.move_to_next_page(search_tag.format(search_list))
-        except Exception as s:
-            print(f"Я упал на {search_tag} \n{s} \n {tr.format_exc()}")
